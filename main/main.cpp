@@ -1,68 +1,68 @@
-#include <stdio.h>
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "EspHal.h"
-#include <RadioLib.h>
-#include "driver/spi_master.h"
-#include "driver/gpio.h"
+// #include <stdio.h>
+// #include "freertos/FreeRTOS.h"
+// #include "freertos/task.h"
+// #include "EspHal.h"
+// #include <RadioLib.h>
+// #include "driver/spi_master.h"
+// #include "driver/gpio.h"
 
-// // Định nghĩa phần cứng (Thay bằng GPIO thực tế của ông)
+// // // Định nghĩa phần cứng (Thay bằng GPIO thực tế của ông)
 
-#define LORA_SCK 18
-#define LORA_MISO 19
-#define LORA_MOSI 23
-#define LORA_CS 5
+// #define LORA_SCK 18
+// #define LORA_MISO 19
+// #define LORA_MOSI 23
+// #define LORA_CS 5
+// #define LORA_RST 4
+// #define LORA_BUSY 22
+// #define LORA_DIO1 21
 
-#define LORA_RST 4
-#define LORA_BUSY 22
-#define LORA_DIO1 21
-// Khởi tạo lớp giao tiếp phần cứng cho ESP-IDF (dùng SPI3_HOST hoặc SPI2_HOST)
-EspHal *hal = new EspHal(LORA_SCK, LORA_MISO, LORA_MOSI);
+// // Khởi tạo lớp giao tiếp phần cứng cho ESP-IDF (dùng SPI3_HOST hoặc SPI2_HOST)
+// EspHal *hal = new EspHal(LORA_SCK, LORA_MISO, LORA_MOSI);
 
-// Khởi tạo đối tượng SX1262
-SX1262 radio = new Module(hal, LORA_CS, LORA_DIO1, LORA_RST, LORA_BUSY);
+// // Khởi tạo đối tượng SX1262
+// SX1262 radio = new Module(hal, LORA_CS, LORA_DIO1, LORA_RST, LORA_BUSY);
 
-extern "C" void app_main(void)
-{
-    printf("Bắt đầu khởi tạo LoRa SX1262...\n");
+// extern "C" void app_main(void)
+// {
+//     printf("Bắt đầu khởi tạo LoRa SX1262...\n");
 
-    // Khởi tạo SX1262 ở tần số 433.0 MHz (đổi nếu ông dùng 868 hoặc 915)
-    int state = radio.begin(868.0, 125.0, 9, 7, 0x12, 10, 8, 3.3, false);
+//     // Khởi tạo SX1262 ở tần số 433.0 MHz (đổi nếu ông dùng 868 hoặc 915)
+//     int state = radio.begin(868.0, 125.0, 9, 7, 0x12, 10, 8, 3.3, false);
 
-    if (state == RADIOLIB_ERR_NONE)
-    {
-        printf("Khởi tạo thành công!\n");
-    }
-    else
-    {
-        printf("Lỗi khởi tạo, mã lỗi: %d\n", state);
-        // Nếu lỗi, treo vòng lặp để debug
-        while (true)
-        {
-            vTaskDelay(1000 / portTICK_PERIOD_MS);
-        }
-    }
+//     if (state == RADIOLIB_ERR_NONE)
+//     {
+//         printf("Khởi tạo thành công!\n");
+//     }
+//     else
+//     {
+//         printf("Lỗi khởi tạo, mã lỗi: %d\n", state);
+//         // Nếu lỗi, treo vòng lặp để debug
+//         while (true)
+//         {
+//             vTaskDelay(1000 / portTICK_PERIOD_MS);
+//         }
+//     }
 
-    // Vòng lặp chính
-    while (true)
-    {
-        printf("Đang gửi gói tin...\n");
-        // Gửi chuỗi ký tự
-        state = radio.transmit("Hello from ESP32-IDF!");
+//     // Vòng lặp chính
+//     while (true)
+//     {
+//         printf("Đang gửi gói tin...\n");
+//         // Gửi chuỗi ký tự
+//         state = radio.transmit("Hello from ESP32-IDF!");
 
-        if (state == RADIOLIB_ERR_NONE)
-        {
-            printf("Gửi thành công!\n");
-        }
-        else
-        {
-            printf("Gửi thất bại, mã lỗi: %d\n", state);
-        }
+//         if (state == RADIOLIB_ERR_NONE)
+//         {
+//             printf("Gửi thành công!\n");
+//         }
+//         else
+//         {
+//             printf("Gửi thất bại, mã lỗi: %d\n", state);
+//         }
 
-        // Delay 5 giây trước khi gửi tiếp
-        vTaskDelay(5000 / portTICK_PERIOD_MS);
-    }
-}
+//         // Delay 5 giây trước khi gửi tiếp
+//         vTaskDelay(5000 / portTICK_PERIOD_MS);
+//     }
+// }
 // #include <stdio.h>
 // #include <string.h>
 // #include "freertos/FreeRTOS.h"
@@ -148,3 +148,21 @@ extern "C" void app_main(void)
 //         vTaskDelay(10 / portTICK_PERIOD_MS);
 //     }
 // }
+
+#include "sx1262_receive.h"
+#include "sx1262_send.h"
+#include "global.h"
+EspHal *hal = new EspHal(LORA_SCK, LORA_MISO, LORA_MOSI);
+SX1262 radio = new Module(hal, LORA_CS, LORA_DIO1, LORA_RST, LORA_BUSY);
+SemaphoreHandle_t radioMutex = NULL;
+static void init_system()
+{
+    radioMutex = xSemaphoreCreateMutex();
+}
+extern "C" void app_main(void)
+{
+    init_system();
+
+    xTaskCreate(task_sx1262_receive, "Lora RX", 4096, NULL, 5, NULL);
+    // xTaskCreate(task_sx1262_send, "Lora TX", 4096, NULL, 5, NULL);
+}
